@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import account
+import memory
 from db import Project, User, get_db
 from foundation import current_user, router
+from records import Memory
 from settings import HOST, PRODUCTION
 
 app = FastAPI(
@@ -28,6 +30,7 @@ prefix = "/api/v1"
 app.include_router(router, prefix=prefix)
 app.include_router(account.router, prefix=prefix)
 
+app.include_router(memory.router, prefix=prefix)
 
 
 @app.exception_handler(RequestValidationError)
@@ -84,7 +87,7 @@ def dashboard(
     projects = db.scalar(
         select(func.count()).select_from(Project).where(Project.user_id == user.id)
     )
-    rows = []
+    rows = db.scalars(select(Memory.current).filter_by(user_id=user.id)).all()
     active = [r for r in rows if r["status"] == "active"]
     return dict(
         projects=projects,

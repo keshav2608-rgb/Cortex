@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 
 from db import Audit, LoginSession, Project, User, audit
 from foundation import COOKIE, SECURE, Database, Owner, guard_login, hash_password
+from records import Memory, Source, Version
 
 router = APIRouter(dependencies=[Depends(guard_login)])
 
@@ -52,7 +53,11 @@ def erase(
     body: Erasure, user: Owner, db: Database, response: Response
 ) -> dict[str, bool]:
     reauthenticate(db, user, body.password, response)
+    ids = select(Memory.id).filter_by(user_id=user.id)
+    db.execute(delete(Version).where(Version.memory_id.in_(ids)))
     for table in (
+        Memory,
+        Source,
         Project,
         Audit,
     ):

@@ -1,0 +1,12 @@
+fastapi==0.168.1
+uvicorn==0.54.0
+starlette==1.10.0
+pydantic==2.14.2
+SQLAlchemy==2.0.55
+cryptography==50.0.2
+alembic==1.20.1
+psycopg[binary]==3.2.13
+httpx==0.28.1
+pypdf==6.21.1
+python-multipart==0.0.32
+langgraph==1.2.19

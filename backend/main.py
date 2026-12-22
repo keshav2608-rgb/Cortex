@@ -1,0 +1,97 @@
+import logging
+import time
+from collections import Counter
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+import account
+from db import Project, User, get_db
+from foundation import current_user, router
+from settings import HOST, PRODUCTION
+
+app = FastAPI(
+    title="Cortex", version="1.0", openapi_url=None if PRODUCTION else "/openapi.json"
+)
+if PRODUCTION:
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=[HOST, "127.0.0.1"], www_redirect=False
+    )
+prefix = "/api/v1"
+app.include_router(router, prefix=prefix)
+app.include_router(account.router, prefix=prefix)
+
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return JSONResponse({"detail": "Invalid request fields"}, 422)
+
+
+@app.exception_handler(IntegrityError)
+async def conflict(request, exc):
+    return JSONResponse({"detail": "Conflicting record"}, 409)
+
+
+@app.middleware("http")
+async def trace(request: Request, call_next):
+    if PRODUCTION and request.url.path != "/api/v1/health":
+        if request.headers.get("host", "").lower().split(":")[0] != HOST:
+            return JSONResponse({"detail": "Invalid host"}, 400)
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            if origin and origin not in {f"https://{HOST}", f"https://{HOST}:443"}:
+                return JSONResponse({"detail": "Invalid origin"}, 403)
+    started = time.monotonic()
+    request_id = uuid4().hex
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    logging.getLogger("uvicorn.error").info(
+        "request_id=%s method=%s route=%s status=%s duration_ms=%.1f",
+        request_id,
+        request.method,
+        getattr(request.scope.get("route"), "path", "-"),
+        response.status_code,
+        1000 * (time.monotonic() - started),
+    )
+    return response
+
+
+class Dashboard(BaseModel):
+    projects: int
+    memories: int
+    integrations: int
+    pending: int
+    categories: dict[str, int]
+    conflicts: int
+    growth: dict[str, int]
+
+
+@app.get(prefix + "/dashboard", response_model=Dashboard)
+def dashboard(
+    user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> dict:
+    projects = db.scalar(
+        select(func.count()).select_from(Project).where(Project.user_id == user.id)
+    )
+    rows = []
+    active = [r for r in rows if r["status"] == "active"]
+    return dict(
+        projects=projects,
+        memories=len(active),
+        pending=0,
+        integrations=0,
+        categories=Counter(t for r in active for t in r["types"]),
+        conflicts=0,
+        growth=Counter(r["created_at"][:10] for r in rows),
+    )

@@ -1,0 +1,7 @@
+# Trust boundaries
+Owner sessions can manage their records. Project integration readers can only read explicitly shared memories. Writers submit proposals. Neither may manage keys or approve changes. Treat identifiers as untrusted. Deny cross-tenant lookups, avoid logging request bodies and secrets. Use opaque high entropy hashed tokens, HttpOnly SameSite cookies, production Secure flag, same-origin custom header and rate limiting. No wildcard CORS.
+Threats include credential replay, CSRF, malicious archives, prompt injection and SSRF. Restrict file formats and sizes, isolate parsers, disable remote fetch until egress controls exist. Deploy behind TLS with private DB and encrypted disks and backups. Verify rotation, revocation, purge and restore before exposing publicly.
+
+## Operating limits
+
+Owner and integration grants are the active roles. A shared flag authorizes every reader of the selected project. There is no individual integration allowlist on one memory. Sensitivity classification uses patterns and can miss secrets. Review content before sharing. The server stores opaque token hashes and Argon2id password verifiers. Provider secrets must remain outside web/. Raw records, conversations and downloads are plaintext at the application layer. Disk and backup encryption are operator responsibilities. Deletion removes live account records including history and audit. Restore operators must reapply erasure requests to old backups. Local chat history retains copies of cited evidence until cleared.

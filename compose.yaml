@@ -1,0 +1,94 @@
+name: cortex
+x-api: &api
+  image: cortex-api:local
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777,noexec,nosuid
+  pids_limit: 160
+  mem_limit: 1g
+  environment:
+    DATABASE_URL: postgresql+psycopg://cortex_runtime:${CORTEX_RUNTIME_PASSWORD:?Set CORTEX_RUNTIME_PASSWORD}@db:5432/cortex
+    CORTEX_MODE: ${CORTEX_MODE:-production}
+    CORTEX_HOST: ${CORTEX_HOST:-}
+    CORTEX_WORKER_HEARTBEAT: "1"
+
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cortex
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      CORTEX_PASSWORD: ${CORTEX_PASSWORD:?Set CORTEX_PASSWORD}
+      CORTEX_RUNTIME_PASSWORD: ${CORTEX_RUNTIME_PASSWORD:?Set CORTEX_RUNTIME_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cortex"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  migrate:
+    <<: *api
+    environment:
+      DATABASE_URL: postgresql+psycopg://cortex_app:${CORTEX_PASSWORD:?Set CORTEX_PASSWORD}@db:5432/cortex
+      CORTEX_MODE: ${CORTEX_MODE:-production}
+      CORTEX_HOST: ${CORTEX_HOST:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+  api:
+    <<: *api
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    <<: *api
+    restart: unless-stopped
+    command: ["python", "jobs.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.stat('/tmp/cortex-worker').st_mtime > 90)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 160
+    image: cortex-web:local
+    build: ./web
+    restart: unless-stopped
+    environment:
+      API_ORIGIN: http://api:8000
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CORTEX_PORT:-8080}:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+volumes:
+  pgdata:

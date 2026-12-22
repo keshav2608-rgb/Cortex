@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.temp/
+cache*.cjs
+.env*
+*.tsbuildinfo
+*.log
+*.pem
+*.key
+.npmrc
+coverage/
+playwright-report/
+test-results/

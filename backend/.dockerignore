@@ -1,0 +1,15 @@
+__pycache__
+**/__pycache__
+.pytest_cache
+.venv
+*.db*
+*.sqlite*
+.env*
+test_*.py
+tests/
+*.log
+*.pem
+*.key
+*.zip
+uploads/
+backups/

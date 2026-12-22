@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from conflicts import annotate
 from foundation import Database, Owner, owned_project
 from records import Kind, Memory, Snapshot, Version
 
@@ -177,7 +178,7 @@ def snapshots(db, uid, project=None, known_at=None):
         if known_at and datetime.fromisoformat(row["updated_at"]) > known_at:
             continue
         selected.setdefault(row["id"], row)
-    return [r for r in selected.values() if r["status"] == "active"]
+    return annotate(r for r in selected.values() if r["status"] == "active")
 
 
 def window(body):
@@ -252,6 +253,8 @@ def chat(body: Search, user: Owner, db: Database) -> Answer:
         label = {"manual": "User statement", "document": "Document extract"}.get(
             row["source_type"], "External assertion"
         )
+        if row["conflicts"]:
+            label += " · unresolved conflict"
         lines.append(f"[{i}] {label} ({row['valid_from']})\n{row['content']}")
     return Answer(answer="\n\n".join(lines), sources=rows)
 

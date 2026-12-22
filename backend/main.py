@@ -18,6 +18,7 @@ import graph
 import memory
 import providers
 import recall
+from conflicts import annotate
 from db import Project, User, get_db
 from foundation import current_user, router
 from records import Memory
@@ -96,13 +97,13 @@ def dashboard(
         select(func.count()).select_from(Project).where(Project.user_id == user.id)
     )
     rows = db.scalars(select(Memory.current).filter_by(user_id=user.id)).all()
-    active = [r for r in rows if r["status"] == "active"]
+    active = annotate(r for r in rows if r["status"] == "active")
     return dict(
         projects=projects,
         memories=len(active),
         pending=0,
         integrations=0,
         categories=Counter(t for r in active for t in r["types"]),
-        conflicts=0,
+        conflicts=sum(bool(r["conflicts"]) for r in active),
         growth=Counter(r["created_at"][:10] for r in rows),
     )

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select, update
 
+from conflicts import annotate
 from db import audit, new_id
 from extract import SENSITIVE, analyze, split
 from foundation import Database, Owner, owned_project
@@ -169,7 +170,7 @@ def browse(
     stmt = select(Memory.current).where(Memory.user_id == user.id)
     if project_id:
         stmt = stmt.where(Memory.project_id == project_id)
-    return list(
+    return annotate(
         db.scalars(
             stmt.order_by(Memory.current["updated_at"].as_string().desc(), Memory.id)
         )
@@ -179,7 +180,10 @@ def browse(
 @router.get("/memories/{key}", response_model=Snapshot)
 def read(key: str, user: Owner, db: Database):
     row = owned(db, Memory, user.id, key)
-    return row.current
+    peers = db.scalars(
+        select(Memory.current).filter_by(user_id=user.id, project_id=row.project_id)
+    )
+    return next(r for r in annotate(peers) if r["id"] == key)
 
 
 @router.patch("/memories/{key}", response_model=Snapshot)

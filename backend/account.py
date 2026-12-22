@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import delete, select
 
+from conversations import Conversation
 from db import Audit, LoginSession, Project, User, audit
 from foundation import COOKIE, SECURE, Database, Owner, guard_login, hash_password
 from records import Memory, Source, Version
@@ -56,6 +57,7 @@ def erase(
     ids = select(Memory.id).filter_by(user_id=user.id)
     db.execute(delete(Version).where(Version.memory_id.in_(ids)))
     for table in (
+        Conversation,
         Memory,
         Source,
         Project,

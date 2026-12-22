@@ -13,7 +13,11 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import account
+import conversations
+import graph
 import memory
+import providers
+import recall
 from db import Project, User, get_db
 from foundation import current_user, router
 from records import Memory
@@ -28,9 +32,13 @@ if PRODUCTION:
     )
 prefix = "/api/v1"
 app.include_router(router, prefix=prefix)
+app.include_router(conversations.router, prefix=prefix)
+app.include_router(graph.router, prefix=prefix)
 app.include_router(account.router, prefix=prefix)
+app.include_router(providers.router, prefix=prefix)
 
 app.include_router(memory.router, prefix=prefix)
+app.include_router(recall.router, prefix=prefix)
 
 
 @app.exception_handler(RequestValidationError)

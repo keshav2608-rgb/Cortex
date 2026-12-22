@@ -1,27 +1,20 @@
 # Deploy Cortex on a Linux VM
 
-This single-host profile includes Next.js, FastAPI, one Alembic migration job, PostgreSQL 17 and Nginx. The application uses the cortex_app role. The postgres administrative password stays out of the API container. Only the proxy publishes a host port. Durable application state for this profile lives in the pgdata volume. Review PROJECT_STATUS.md for features and unverified gates before handling real data.
+This single-host profile includes Next.js, FastAPI, one Alembic migration job, PostgreSQL 17 and Nginx. The API and worker use cortex_runtime. Alembic uses cortex_app for migrations. The postgres administrative password stays out of the API container. Only the proxy publishes a host port. Durable application state for this profile lives in the pgdata volume. Review PROJECT_STATUS.md for features and unverified gates before handling real data.
 
 ## First launch
 
-Use a VM with Docker Engine and Compose v2 supporting `--wait`. Provision encrypted persistent storage for Docker and a separate encrypted backup destination. Restrict inbound access to your management network until the release gates pass. On the server, from the checked out release directory, create a private environment file once.
+Use a VM with Docker Engine and Compose v2 supporting `--wait`. Provision encrypted persistent storage for Docker and a separate encrypted backup destination. Restrict inbound access to your management network until the release gates pass. From a fresh checkout with Python installed, replace memory.example.org with your DNS hostname. The launcher generates three independent database passwords in .env, builds the containers and waits for health checks. Preserve this file across upgrades.
 
 ```sh
 umask 077
-test ! -e .env && (
-  echo "POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 32)"
-  echo "CORTEX_PASSWORD=$(openssl rand -hex 32)"
-  echo "SECURE_COOKIES=true"
-  echo "CORTEX_PORT=8080"
-) > .env
-docker compose config --quiet
-docker compose build api web
-docker compose up -d --no-build --wait --wait-timeout 180
+python start.py --host memory.example.org
 docker compose ps -a
 curl -fsS http://127.0.0.1:8080/api/v1/health
+docker compose exec api python create_account.py
 ```
 
-For local HTTP testing only, set `SECURE_COOKIES=false` before startup. On a server, terminate TLS on the host and forward requests to loopback. For example, a host Caddyfile for a DNS name pointing to the VM can contain the following block.
+Use a separate checkout and database volume for local HTTP evaluation. The Compose project name defaults to cortex, so use a distinct COMPOSE_PROJECT_NAME for a second instance and assign a different host port. On a server, terminate TLS on the host and forward requests to loopback. For example, a host Caddyfile for a DNS name pointing to the VM can contain the following block.
 
 ```
 memory.example.org {
@@ -29,13 +22,13 @@ memory.example.org {
 }
 ```
 
-Allow only your intended clients through the edge. Self-registration is enabled. Apply edge rate limits per authenticated client or source address. The process-local login guard sees the proxy as one client, so repeated attempts can affect other users. The inner Nginx request limit is 16 MiB. API limits can be smaller. Check that login creates a Secure cookie, the health endpoint returns 200, a project persists after restarting the API, and a separate account cannot read it.
+Allow only your intended clients through the edge. Hosted registration is closed. Run the interactive enrollment command above for each account. Apply edge rate limits per authenticated client or source address. The process-local login guard sees the proxy as one client, so repeated attempts can affect other users. The inner Nginx request limit is 16 MiB. API limits can be smaller. Check that login creates a Secure cookie, the health endpoint returns 200, a project persists after restarting the API, and a separate account cannot read it.
 
-Keep .env outside version control and restrict Docker access. Compose renders secrets into container environments. Avoid sharing diagnostic dumps. For password rotation stop API writes, use `docker compose exec db psql -U postgres -d cortex` and the interactive `\password cortex_app` or `\password postgres` command, synchronize the new hex value in the secret store and .env, then recreate services. The initialization script only runs on a fresh volume.
+Keep .env outside version control and restrict Docker access. Compose renders secrets into container environments. Avoid sharing diagnostic dumps. For password rotation stop API writes, use `docker compose exec db psql -U postgres -d cortex` and the interactive `\password cortex_app`, `\password cortex_runtime` or `\password postgres` command, synchronize the new hex value in the secret store and .env, then recreate services. The initialization script only runs on a fresh volume.
 
 ## Maintenance and delivery
 
-CI runs API tests and a separate Compose build with a registration smoke test. A manually dispatched workflow also packages Linux images. Only use artifacts from a reviewed commit with both jobs passing. On a matching CPU architecture, check out that commit, load the artifact with `docker load -i cortex-images.tar.gz` and use the startup commands above without the build step. Record image digests and pin reviewed base images for a production release. Public image tags and ranged Python dependencies can change.
+CI runs API tests and a separate Compose build with a registration smoke test. A manually dispatched workflow also packages Linux images. Only use artifacts from a reviewed commit with both jobs passing. On a matching CPU architecture, check out that commit, load the artifact with `docker load -i cortex-images.tar.gz` and provision the variables in .env.example and run `docker compose up -d --no-build --wait`. Record image digests and pin reviewed base images for a production release. Public image tags and transitive Python dependencies can change.
 
 Before upgrading stop writes at the edge, capture a backup, stop api and web, then deploy. Confirm migrate exited with code 0. Investigate failed starts using `docker compose logs --tail 100 migrate api proxy` locally. Monitor health, HTTP status and duration, DB disk use, backup age and restart counts. The proxy access log includes the upstream request ID when available. Configure host log rotation and alerts. Avoid deleting volumes on shutdown.
 

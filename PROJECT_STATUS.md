@@ -1,4 +1,4 @@
-﻿# Cortex project status
+# Cortex project status
 
 ## Current release decision
 
@@ -20,16 +20,16 @@ Local development build verified on Windows with Python 3.13, Node 24, Chrome an
 
 ## Final local verification
 
-- 45 pytest tests passed including independent stdio MCP with a real loopback API. All four generation adapters and optional dense embedding calls were checked with mocked provider responses only.
-- Three frozen migrations created 11 tables in embedded PostgreSQL (PGlite). SQLite DDL columns matched ORM metadata. This validates schema statements only. The psycopg and Alembic runtime path has not run.
+- 51 backend tests and 4 launcher and distribution tests passed including independent stdio MCP with a real loopback API. All four generation adapters and optional dense embedding calls were checked with mocked provider responses only.
+- Three frozen migrations created 11 tables in embedded PostgreSQL (PGlite). SQLite DDL columns matched ORM metadata. This validates schema statements only. Alembic upgrade, drift check, downgrade and re-upgrade passed on SQLite. PostgreSQL with psycopg remains unverified.
 - npm test, npm run build and npm run e2e passed. Chrome exercised registration, new project, memory creation, a queued 110 KB upload, local cited chat, history reload and clearing, graph canvas, key creation, JSON download and preview, logout, mobile login, theme switching and explorer. Authentication and empty dashboard screenshots reviewed. Other exchange formats and account deletion were tested via API.
-- OpenAPI generated for 41 paths. See BENCHMARK.md for synthetic probe results. No general hallucination or scale claims.
+- OpenAPI generated for 42 paths. See BENCHMARK.md for synthetic probe results. No general hallucination or scale claims.
 
 ## Blockers and known risks
 
 Docker and psql are unavailable. Network package downloads were denied. Local tests used installed dependencies and cached artifacts. A clean Linux npm and pip install, CI execution and hosted service checks remain unverified. No host, domain, deployment credentials or live model credentials were supplied.
 
-Use only trusted small datasets. Retrieval and conflict annotation scan owner snapshots, with quadratic work possible in large claim groups. A differing object is a review signal and can reflect coexisting facts. Plaintext originals stay in SQL. Signups are open, throttles are process-local, parser resource isolation is incomplete and sensitivity rules can miss private content. Context downloads for owners can include private material. Each integration reader sees all explicitly shared normal records in its project. Account deletion removes live rows only. Restrict ingress before handling private data.
+Use only trusted small datasets. Retrieval and conflict annotation scan owner snapshots, with quadratic work possible in large claim groups. A differing object is a review signal and can reflect coexisting facts. Plaintext originals stay in SQL. Local registration is open, hosted enrollment is operator-only, throttles are process-local, parser resource isolation is incomplete and sensitivity rules can miss private content. Context downloads for owners can include private material. Each integration reader sees all explicitly shared normal records in its project. Account deletion removes live rows only. Restrict ingress before handling private data.
 
 ## Next gates
 

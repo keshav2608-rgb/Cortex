@@ -13,10 +13,15 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import account
+import connect
 import conversations
+import exchange
+import exports
 import graph
 import jobs
 import memory
+import packages
+import proposals
 import providers
 import recall
 import workflows
@@ -36,13 +41,18 @@ if PRODUCTION:
 prefix = "/api/v1"
 app.include_router(router, prefix=prefix)
 app.include_router(conversations.router, prefix=prefix)
+app.include_router(packages.router, prefix=prefix)
 app.include_router(jobs.router, prefix=prefix)
+app.include_router(exchange.router, prefix=prefix)
 app.include_router(graph.router, prefix=prefix)
 app.include_router(account.router, prefix=prefix)
+app.include_router(exports.router, prefix=prefix)
 app.include_router(providers.router, prefix=prefix)
 
 app.include_router(memory.router, prefix=prefix)
 app.include_router(recall.router, prefix=prefix)
+app.include_router(connect.router, prefix=prefix)
+app.include_router(proposals.router, prefix=prefix)
 app.include_router(workflows.router, prefix=prefix)
 
 
@@ -105,8 +115,16 @@ def dashboard(
     return dict(
         projects=projects,
         memories=len(active),
-        pending=0,
-        integrations=0,
+        pending=db.scalar(
+            select(func.count())
+            .select_from(proposals.Approval)
+            .filter_by(user_id=user.id, status="pending")
+        ),
+        integrations=db.scalar(
+            select(func.count())
+            .select_from(connect.Integration)
+            .filter_by(user_id=user.id, revoked=False)
+        ),
         categories=Counter(t for r in active for t in r["types"]),
         conflicts=sum(bool(r["conflicts"]) for r in active),
         growth=Counter(r["created_at"][:10] for r in rows),

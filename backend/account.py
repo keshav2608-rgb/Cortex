@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import delete, select
 
+from connect import Integration
 from conversations import Conversation
 from db import Audit, LoginSession, Project, User, audit
 from foundation import COOKIE, SECURE, Database, Owner, guard_login, hash_password
 from jobs import Job
+from proposals import Approval
 from records import Memory, Source, Version
 
 router = APIRouter(dependencies=[Depends(guard_login)])
@@ -60,6 +62,8 @@ def erase(
     for table in (
         Conversation,
         Job,
+        Approval,
+        Integration,
         Memory,
         Source,
         Project,

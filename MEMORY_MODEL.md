@@ -1,0 +1,3 @@
+# Memory v1
+Use nonempty subsets of semantic, episodic, procedural, decision. Preserve original evidence separately. Manual statements, extracted interpretations, imported assertions and integration proposals have distinct provenance. A decision can include rationale, rejected alternatives and reversal in content. Entities are scoped by owner and project. Keep ambiguous aliases separate.
+Valid interval [valid_from,valid_until) expresses world time. Select latest version recorded by known_at before applying valid time. Closing a period creates a version. Never replace conflicting evidence by recency. Archive through explicit owner edit. Exact replays skip insert. Exchange v1 transports projects, sources and ordered versions. Never import credentials.

@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from conversations import Conversation
 from db import Audit, LoginSession, Project, User, audit
 from foundation import COOKIE, SECURE, Database, Owner, guard_login, hash_password
+from jobs import Job
 from records import Memory, Source, Version
 
 router = APIRouter(dependencies=[Depends(guard_login)])
@@ -58,6 +59,7 @@ def erase(
     db.execute(delete(Version).where(Version.memory_id.in_(ids)))
     for table in (
         Conversation,
+        Job,
         Memory,
         Source,
         Project,

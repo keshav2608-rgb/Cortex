@@ -15,9 +15,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import account
 import conversations
 import graph
+import jobs
 import memory
 import providers
 import recall
+import workflows
 from conflicts import annotate
 from db import Project, User, get_db
 from foundation import current_user, router
@@ -34,12 +36,14 @@ if PRODUCTION:
 prefix = "/api/v1"
 app.include_router(router, prefix=prefix)
 app.include_router(conversations.router, prefix=prefix)
+app.include_router(jobs.router, prefix=prefix)
 app.include_router(graph.router, prefix=prefix)
 app.include_router(account.router, prefix=prefix)
 app.include_router(providers.router, prefix=prefix)
 
 app.include_router(memory.router, prefix=prefix)
 app.include_router(recall.router, prefix=prefix)
+app.include_router(workflows.router, prefix=prefix)
 
 
 @app.exception_handler(RequestValidationError)
